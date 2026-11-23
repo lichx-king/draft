@@ -1,36 +1,32 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { DeliveryInfo, Invoice, OrderResult, ShippingFee } from '../models/cart-order.models';
+import { DeliveryInfo, Invoice, OrderResult, ShippingFee } from '../models/cart-order';
 
+/** Place Order calls (/api/orders). An order code is created when the delivery information is submitted. */
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private http = inject(HttpClient);
+  private readonly baseUrl = '/api/orders';
 
-  /** Bấm "Đặt hàng" ở giỏ: lỗi 409 INSUFFICIENT_STOCK nếu thiếu hàng. */
+  /** Checks the stock of the cart; answers 409 with the shortages when it is not enough. */
   checkStock(): Observable<{ ok: boolean }> {
-    return this.http.post<{ ok: boolean }>('/api/orders/check-stock', {});
+    return this.http.post<{ ok: boolean }>(`${this.baseUrl}/request`, {});
   }
 
   getShippingFee(province: string): Observable<ShippingFee> {
-    return this.http.post<ShippingFee>('/api/orders/shipping-fee', { province });
+    return this.http.post<ShippingFee>(`${this.baseUrl}/shipping-fee`, { province });
   }
 
-  /** Gửi thông tin giao hàng, nhận hóa đơn tạm. Lỗi 400 VALIDATION_ERROR có details = {field: message}. */
   submitDeliveryInfo(info: DeliveryInfo): Observable<Invoice> {
-    return this.http.post<Invoice>('/api/orders/delivery-info', info);
+    return this.http.post<Invoice>(`${this.baseUrl}/delivery-info`, info);
   }
 
-  getPendingInvoice(pendingOrderId: string): Observable<Invoice> {
-    return this.http.get<Invoice>(`/api/orders/pending/${pendingOrderId}`);
+  getInvoice(orderCode: string): Observable<Invoice> {
+    return this.http.get<Invoice>(`${this.baseUrl}/${orderCode}/invoice`);
   }
 
-  /** CHỈ ĐỂ DEMO: giả lập thanh toán thành công. */
-  devConfirm(pendingOrderId: string): Observable<OrderResult> {
-    return this.http.post<OrderResult>(`/api/orders/pending/${pendingOrderId}/dev-confirm`, {});
-  }
-
-  getOrder(orderId: number): Observable<OrderResult> {
-    return this.http.get<OrderResult>(`/api/orders/${orderId}`);
+  getOrderResult(orderCode: string): Observable<OrderResult> {
+    return this.http.get<OrderResult>(`${this.baseUrl}/${orderCode}/result`);
   }
 }

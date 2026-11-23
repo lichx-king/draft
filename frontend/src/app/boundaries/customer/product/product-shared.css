@@ -1,0 +1,126 @@
+/* Parts of the UI kit shared by the product screens (ScreenStandardization). */
+.type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  background: var(--success-subtle);
+  color: var(--success);
+}
+
+.status-badge.off {
+  background: var(--danger-subtle);
+  color: var(--danger);
+}
+
+.media {
+  display: grid;
+  place-items: center;
+  background: var(--bg-muted);
+  border-radius: 4px;
+  color: var(--text-disabled);
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.stepper button {
+  width: 32px;
+  height: 100%;
+  border: 0;
+  background: var(--bg-muted);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.stepper span {
+  min-width: 36px;
+  text-align: center;
+}
+
+.btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--text-on-primary);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--text-on-primary);
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-outline {
+  background: var(--bg-surface);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-back {
+  background: var(--bg-surface);
+  color: var(--primary);
+  border-color: var(--border-default);
+}
+
+.panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+
+.price {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.vat {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.state-message {
+  margin: 48px 0;
+  text-align: center;
+  color: var(--text-secondary);
+}

@@ -1,0 +1,75 @@
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 64px;
+  padding: 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--primary);
+  color: var(--text-on-primary);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.brand-name {
+  display: block;
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.brand-line {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  font-weight: 500;
+  color: var(--primary);
+}
+
+.badge {
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--text-on-primary);
+  font-size: 12px;
+}
+
+.role {
+  color: var(--text-secondary);
+}
+
+.logout {
+  height: 40px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-primary);
+}

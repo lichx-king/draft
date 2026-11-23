@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
-import { Cart, DevProduct } from '../models/cart-order.models';
+import { Cart } from '../models/cart-order';
 
 /** Gọi API giỏ hàng và giữ sẵn "số lượng trong giỏ" để Header hiển thị. */
 @Injectable({ providedIn: 'root' })
@@ -22,6 +22,11 @@ export class CartService {
       .pipe(tap((c) => this.updateCount(c)));
   }
 
+  /** Used by the product list and detail screens (UC02, UC04). */
+  addToCart(productId: number, quantity: number): Observable<Cart> {
+    return this.add(productId, quantity);
+  }
+
   updateQuantity(productId: number, quantity: number): Observable<Cart> {
     return this.http
       .put<Cart>(`/api/cart/items/${productId}`, { quantity })
@@ -32,10 +37,6 @@ export class CartService {
     return this.http.delete<Cart>(`/api/cart/items/${productId}`).pipe(tap((c) => this.updateCount(c)));
   }
 
-  /** Chỉ để test khi chưa có màn hình danh sách sản phẩm. */
-  devProducts(): Observable<DevProduct[]> {
-    return this.http.get<DevProduct[]>('/api/cart/dev/products');
-  }
 
   /** Gọi 1 lần khi app khởi động (Header) để số trên biểu tượng giỏ đúng ngay. */
   refreshCount(): void {

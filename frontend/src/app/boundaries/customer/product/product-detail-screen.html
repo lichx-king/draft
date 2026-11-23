@@ -1,0 +1,57 @@
+<div class="top">
+  <button type="button" class="btn btn-back" (click)="goBack()">← Back to products</button>
+  <h1 class="screen-title">Product Detail</h1>
+  <span></span>
+</div>
+
+@switch (state) {
+  @case (DetailState.LOADING) {
+    <p class="state-message">Loading product…</p>
+  }
+  @case (DetailState.NOT_FOUND) {
+    <div class="state-message">
+      <h2>Product not found</h2>
+      <p>This product does not exist or is no longer for sale.</p>
+    </div>
+  }
+  @case (DetailState.ERROR) {
+    <p class="state-message">The product cannot be loaded right now. Please try again.</p>
+  }
+  @default {
+    @if (product; as p) {
+      <section class="main panel">
+        <div class="media big"><app-product-type-icon [type]="p.type" [size]="48" /></div>
+        <div class="info">
+          <span class="type-badge">{{ typeLabel(p.type) }}</span>
+          <h2 class="title">{{ p.title }}</h2>
+          <p class="muted">Category: {{ p.category }}</p>
+          <hr />
+          <p class="label muted">Price</p>
+          <p><span class="big-price">{{ p.getFormattedPrice() }}</span><span class="vat">excl. 10% VAT</span></p>
+          <div class="buy">
+            <span class="label-strong">Quantity</span>
+            <div class="stepper">
+              <button type="button" (click)="decreaseQuantity()" [disabled]="quantity <= 1" aria-label="Decrease">−</button>
+              <span>{{ quantity }}</span>
+              <button type="button" (click)="increaseQuantity()" aria-label="Increase">+</button>
+            </div>
+            <button type="button" class="btn btn-accent add" (click)="addToCart()">Add to Cart</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="sections">
+        @for (section of p.sections; track section.title) {
+          <section class="panel detail">
+            <h3>{{ section.title }}</h3>
+            <dl>
+              @for (row of section.rows; track $index) {
+                <div class="detail-row"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+              }
+            </dl>
+          </section>
+        }
+      </div>
+    }
+  }
+}

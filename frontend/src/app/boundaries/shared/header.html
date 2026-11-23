@@ -1,0 +1,18 @@
+<header class="header">
+  <a class="brand" [routerLink]="home">
+    <span class="brand-icon">A</span>
+    <span>
+      <span class="brand-name">AIMS</span>
+      <span class="brand-line">An Internet Media Store</span>
+    </span>
+  </a>
+  <nav class="menu">
+    @if (isStaff) {
+      <span class="role">Signed in as Product Manager</span>
+      <a class="logout" routerLink="/products" (click)="logOut()">Log out</a>
+    } @else {
+      <a routerLink="/cart">Cart <span class="badge">{{ (cart.count$ | async) ?? 0 }}</span></a>
+      <a routerLink="/manager/products">Staff Login</a>
+    }
+  </nav>
+</header>

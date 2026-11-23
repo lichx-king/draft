@@ -1,0 +1,61 @@
+<div class="top">
+  <button type="button" class="btn btn-back" (click)="goBack()">← Back to product list</button>
+  <h1 class="screen-title">Product Detail</h1>
+  <button type="button" class="btn btn-primary" [disabled]="!product" (click)="editProduct()">Edit Product</button>
+</div>
+
+@switch (state) {
+  @case (DetailState.LOADING) {
+    <p class="state-message">Loading product…</p>
+  }
+  @case (DetailState.NOT_FOUND) {
+    <div class="state-message">
+      <h2>Product not found</h2>
+      <p>No product has this ID.</p>
+    </div>
+  }
+  @case (DetailState.ERROR) {
+    <p class="state-message">The product cannot be loaded right now. Please try again.</p>
+  }
+  @default {
+    @if (product; as p) {
+      <section class="main panel">
+        <div class="media big"><app-product-type-icon [type]="p.type" [size]="48" /></div>
+        <div class="info">
+          <span class="type-badge">{{ typeLabel(p.type) }}</span>
+          @if (p.stockInfo; as stock) {
+            <span class="status-badge" [class.off]="!stock.active">{{ stock.getStatusLabel() }}</span>
+          }
+          <h2 class="title">{{ p.title }}</h2>
+          <p class="muted">Category: {{ p.category }}</p>
+          <hr />
+          <p class="label muted">Current price</p>
+          <p><span class="big-price plain">{{ p.getFormattedPrice() }}</span><span class="vat">excl. 10% VAT</span></p>
+          @if (p.stockInfo; as stock) {
+            <dl class="stock">
+              <div class="detail-row"><dt>Original value</dt><dd>{{ formatVnd(stock.originalValue) }} (excl. VAT)</dd></div>
+              <div class="detail-row"><dt>Quantity in stock</dt><dd>{{ stock.qtyStock }}</dd></div>
+              <div class="detail-row">
+                <dt>Status</dt>
+                <dd>{{ stock.active ? 'Active — available for sale' : 'Deactivated — not for sale' }}</dd>
+              </div>
+            </dl>
+          }
+        </div>
+      </section>
+
+      <div class="sections">
+        @for (section of p.sections; track section.title) {
+          <section class="panel detail">
+            <h3>{{ section.title }}</h3>
+            <dl>
+              @for (row of section.rows; track $index) {
+                <div class="detail-row"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+              }
+            </dl>
+          </section>
+        }
+      </div>
+    }
+  }
+}
