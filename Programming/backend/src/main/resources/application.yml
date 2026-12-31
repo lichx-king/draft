@@ -1,0 +1,26 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/aims?serverTimezone=Asia/Ho_Chi_Minh
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+
+aims:
+  # Address of the Angular app; PayPal sends the customer back here.
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}
+  vietqr:
+    # Only "demo" works now (DemoVietQRSubsystem). "live" needs a VietQRSubsystem bean in VietQRConfig first;
+    # without it the application does not start.
+    mode: ${VIETQR_MODE:demo}
+    demo:
+      # Safe non-existent demo account (prevents accidental real transfers while encoding valid EMVCo VietQR).
+      bank-bin: ${VIETQR_DEMO_BANK_BIN:970422}
+      account-number: ${VIETQR_DEMO_ACCOUNT:0000000000}
+  paypal:
+    # Leave the keys empty to use the demo card gateway.
+    base-url: ${PAYPAL_BASE_URL:https://api-m.sandbox.paypal.com}
+    client-id: ${PAYPAL_CLIENT_ID:}
+    client-secret: ${PAYPAL_CLIENT_SECRET:}
+    vnd-per-usd: ${PAYPAL_VND_PER_USD:26000}

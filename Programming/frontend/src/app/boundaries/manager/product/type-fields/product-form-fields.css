@@ -1,0 +1,52 @@
+fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+input,
+select,
+textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 400;
+}
+
+input.ng-invalid.ng-touched,
+textarea.ng-invalid.ng-touched,
+.ng-submitted input.ng-invalid,
+.ng-submitted textarea.ng-invalid,
+:host-context(.ng-submitted) input.ng-invalid,
+:host-context(.ng-submitted) textarea.ng-invalid {
+  border-color: var(--danger);
+}
+
+input:disabled,
+select:disabled {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}

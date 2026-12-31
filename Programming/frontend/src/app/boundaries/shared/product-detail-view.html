@@ -1,0 +1,42 @@
+<section class="main panel">
+  <div class="media big"><app-product-type-icon [type]="product.type" [size]="48" /></div>
+  <div class="info">
+    <span class="type-badge">{{ typeLabel(product.type) }}</span>
+    @if (product.stockInfo; as stock) {
+      <span class="status-badge" [class.off]="!stock.active">{{ stock.getStatusLabel() }}</span>
+    }
+    <h2 class="title">{{ product.title }}</h2>
+    <p class="muted">Category: {{ product.category }}</p>
+    <hr />
+    <p class="label muted">{{ product.isManagerView() ? 'Current price' : 'Price' }}</p>
+    <p>
+      <span class="big-price" [class.plain]="product.isManagerView()">{{ product.getFormattedPrice() }}</span
+      ><span class="vat">excl. 10% VAT</span>
+    </p>
+    @if (product.stockInfo; as stock) {
+      <dl class="stock">
+        <div class="detail-row"><dt>Original value</dt><dd>{{ formatVnd(stock.originalValue) }} (excl. VAT)</dd></div>
+        <div class="detail-row"><dt>Quantity in stock</dt><dd>{{ stock.qtyStock }}</dd></div>
+        <div class="detail-row">
+          <dt>Status</dt>
+          <dd>{{ stock.active ? 'Active — available for sale' : 'Deactivated — not for sale' }}</dd>
+        </div>
+      </dl>
+    }
+    <!-- Actions of the screen, e.g. the cart controls of the Customer. -->
+    <ng-content />
+  </div>
+</section>
+
+<div class="sections">
+  @for (section of product.sections; track section.title) {
+    <section class="panel detail">
+      <h3>{{ section.title }}</h3>
+      <dl>
+        @for (row of section.rows; track $index) {
+          <div class="detail-row"><dt>{{ row.label }}</dt><dd>{{ row.value }}</dd></div>
+        }
+      </dl>
+    </section>
+  }
+</div>

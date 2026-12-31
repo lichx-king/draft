@@ -1,0 +1,43 @@
+.product-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 880px;
+  margin: 16px auto 0;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+button {
+  padding: 8px 20px;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--text-on-primary);
+  background: var(--primary);
+}
+
+button:hover:enabled {
+  background: var(--primary-hover);
+}
+
+button:disabled {
+  background: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+button.secondary {
+  color: var(--text-primary);
+  background: var(--bg-muted);
+}

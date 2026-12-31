@@ -1,0 +1,336 @@
+-- ============================================================
+-- AIMS - physical database (MySQL 8.0.16+ / InnoDB / utf8mb4)
+-- Scope: UC CUD Product, View Product Detail & Search,
+--        Place Order, Pay Order (VietQR), Pay Order by Credit Card (PayPal)
+-- Run:   mysql -u root -p < aims.db
+-- ============================================================
+
+DROP DATABASE IF EXISTS aims;
+CREATE DATABASE aims CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE aims;
+
+-- ------------------------------------------------------------
+-- 1. Users (only product managers log in for these 5 UCs;
+--    customers do not log in, so there is no Customer / Cart table)
+-- ------------------------------------------------------------
+CREATE TABLE User (
+  id            INT          NOT NULL AUTO_INCREMENT,
+  email         VARCHAR(255) NOT NULL,
+  passwordHash  VARCHAR(255) NOT NULL,
+  status        ENUM('ACTIVE','DEACTIVATED','BLOCKED') NOT NULL DEFAULT 'ACTIVE',
+  createdAt     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_user_email (email)
+) ENGINE=InnoDB;
+
+CREATE TABLE ProductManager (
+  user_id INT NOT NULL,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_pm_user FOREIGN KEY (user_id) REFERENCES User (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 2. Product and its subtypes (one table per subtype, PK = FK to Product)
+-- ------------------------------------------------------------
+CREATE TABLE Product (
+  id             INT           NOT NULL AUTO_INCREMENT,
+  title          VARCHAR(255)  NOT NULL,
+  type           ENUM('BOOK','NEWSPAPER','CD','DVD') NOT NULL,
+  category       VARCHAR(100)  NOT NULL,
+  description    TEXT          NOT NULL,
+  imageUrl       VARCHAR(500)  NULL,
+  barcode        VARCHAR(45)   NOT NULL,
+  height         DECIMAL(10,2) NOT NULL,
+  width          DECIMAL(10,2) NOT NULL,
+  length         DECIMAL(10,2) NOT NULL,
+  weight         DECIMAL(10,3) NOT NULL,
+  originalValue  INT           NOT NULL,
+  currentPrice   INT           NOT NULL,
+  qtyStock       INT           NOT NULL DEFAULT 0,
+  isActive       BOOLEAN       NOT NULL DEFAULT TRUE,
+  createdBy      INT           NOT NULL,
+  createdAt      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updatedAt      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_product_barcode (barcode),
+  KEY idx_product_title (title),
+  FULLTEXT KEY ft_product_title (title),
+  KEY idx_product_category (category),
+  KEY idx_product_price (currentPrice),
+  KEY idx_product_type_active (type, isActive),
+  CONSTRAINT fk_product_pm FOREIGN KEY (createdBy) REFERENCES ProductManager (user_id),
+  CONSTRAINT ck_product_dim   CHECK (height > 0 AND width > 0 AND length > 0 AND weight > 0),
+  CONSTRAINT ck_product_value CHECK (originalValue > 0),
+  CONSTRAINT ck_product_stock CHECK (qtyStock >= 0),
+  -- current price must stay within 60% - 120% of the original value
+  CONSTRAINT ck_product_price CHECK (currentPrice >= originalValue * 0.6
+                                 AND currentPrice <= originalValue * 1.2)
+) ENGINE=InnoDB;
+
+CREATE TABLE Book (
+  product_id       INT          NOT NULL,
+  coverType        ENUM('PAPERBACK','HARDCOVER') NOT NULL,
+  publisher        VARCHAR(255) NOT NULL,
+  publicationDate  DATE         NOT NULL,
+  numberOfPages    INT          NULL,
+  language         VARCHAR(45)  NULL,
+  genre            VARCHAR(100) NULL,
+  PRIMARY KEY (product_id),
+  CONSTRAINT fk_book_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE CASCADE,
+  CONSTRAINT ck_book_pages CHECK (numberOfPages IS NULL OR numberOfPages > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE BookAuthor (
+  id          INT          NOT NULL AUTO_INCREMENT,
+  product_id  INT          NOT NULL,
+  name        VARCHAR(255) NOT NULL,
+  dob         DATE         NULL,
+  PRIMARY KEY (id),
+  KEY idx_bookauthor_name (name),
+  KEY idx_bookauthor_book (product_id),
+  CONSTRAINT fk_bookauthor_book FOREIGN KEY (product_id) REFERENCES Book (product_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE Newspaper (
+  product_id             INT          NOT NULL,
+  editorInChief          VARCHAR(255) NOT NULL,
+  publisher              VARCHAR(255) NOT NULL,
+  publicationDate        DATE         NOT NULL,
+  issueNumber            INT          NULL,
+  publicationFrequency   VARCHAR(45)  NULL,
+  issn                   VARCHAR(20)  NULL,
+  language               VARCHAR(45)  NULL,
+  PRIMARY KEY (product_id),
+  CONSTRAINT fk_newspaper_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE Section (
+  id          INT          NOT NULL AUTO_INCREMENT,
+  product_id  INT          NOT NULL,
+  title       VARCHAR(255) NOT NULL,
+  description TEXT         NULL,
+  PRIMARY KEY (id),
+  KEY idx_section_newspaper (product_id),
+  CONSTRAINT fk_section_newspaper FOREIGN KEY (product_id) REFERENCES Newspaper (product_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE CD (
+  product_id   INT          NOT NULL,
+  artists      VARCHAR(255) NOT NULL,
+  recordLabel  VARCHAR(255) NOT NULL,
+  genre        VARCHAR(100) NOT NULL,
+  releaseDate  DATE         NULL,
+  PRIMARY KEY (product_id),
+  CONSTRAINT fk_cd_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE Track (
+  id             INT          NOT NULL AUTO_INCREMENT,
+  product_id     INT          NOT NULL,
+  trackNo        INT          NOT NULL,
+  title          VARCHAR(255) NOT NULL,
+  lengthSeconds  INT          NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_track_no (product_id, trackNo),
+  CONSTRAINT fk_track_cd FOREIGN KEY (product_id) REFERENCES CD (product_id) ON DELETE CASCADE,
+  CONSTRAINT ck_track_len CHECK (lengthSeconds > 0 AND trackNo > 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE DVD (
+  product_id   INT          NOT NULL,
+  discType     ENUM('BLURAY','HD-DVD') NOT NULL,
+  director     VARCHAR(255) NOT NULL,
+  runtime      INT          NOT NULL,
+  studio       VARCHAR(255) NOT NULL,
+  language     VARCHAR(45)  NOT NULL,
+  subtitles    VARCHAR(255) NOT NULL,
+  genre        VARCHAR(100) NULL,
+  releaseDate  DATE         NULL,
+  PRIMARY KEY (product_id),
+  CONSTRAINT fk_dvd_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE CASCADE,
+  CONSTRAINT ck_dvd_runtime CHECK (runtime > 0)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 3. CUD Product support: history of add / edit / delete, manual stock changes
+-- ------------------------------------------------------------
+CREATE TABLE ProductHistory (
+  id            BIGINT       NOT NULL AUTO_INCREMENT,
+  product_id    INT          NULL,                 -- becomes NULL after the product is deleted
+  productTitle  VARCHAR(255) NOT NULL,             -- snapshot, survives deletion
+  pm_id         INT          NOT NULL,
+  action        ENUM('ADD','EDIT','DELETE','DEACTIVATE') NOT NULL,
+  details       TEXT         NULL,                 -- old / new values
+  createdAt     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_history_pm_action_time (pm_id, action, createdAt),
+  KEY idx_history_product (product_id),
+  CONSTRAINT fk_history_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE SET NULL,
+  CONSTRAINT fk_history_pm      FOREIGN KEY (pm_id)      REFERENCES ProductManager (user_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE StockAdjustment (
+  id              INT          NOT NULL AUTO_INCREMENT,
+  product_id      INT          NOT NULL,
+  pm_id           INT          NOT NULL,
+  quantityChange  INT          NOT NULL,           -- positive = added, negative = removed
+  qtyAfter        INT          NOT NULL,
+  reason          VARCHAR(255) NOT NULL,
+  createdAt       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_stockadj_product (product_id),
+  CONSTRAINT fk_stockadj_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE CASCADE,
+  CONSTRAINT fk_stockadj_pm      FOREIGN KEY (pm_id)      REFERENCES ProductManager (user_id),
+  CONSTRAINT ck_stockadj_change  CHECK (quantityChange <> 0),
+  CONSTRAINT ck_stockadj_after   CHECK (qtyAfter >= 0),
+  CONSTRAINT ck_stockadj_reason  CHECK (CHAR_LENGTH(TRIM(reason)) > 0)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 4. Place Order
+-- ------------------------------------------------------------
+CREATE TABLE Orders (
+  id          INT          NOT NULL AUTO_INCREMENT,
+  orderCode   VARCHAR(13)  NOT NULL,            -- created when the delivery information is submitted
+  status      ENUM('PENDING_PROCESSING','APPROVED','REJECTED') NOT NULL DEFAULT 'PENDING_PROCESSING',
+  createdAt   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewedBy  INT          NULL,
+  reviewedAt  DATETIME     NULL,
+  reviewNote  VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_orders_code (orderCode),
+  KEY idx_orders_status_created (status, createdAt),
+  CONSTRAINT fk_orders_pm FOREIGN KEY (reviewedBy) REFERENCES ProductManager (user_id),
+  -- a pending order has no reviewer; an approved / rejected order has one
+  CONSTRAINT ck_orders_review CHECK (
+    (status = 'PENDING_PROCESSING' AND reviewedBy IS NULL AND reviewedAt IS NULL) OR
+    (status <> 'PENDING_PROCESSING' AND reviewedBy IS NOT NULL AND reviewedAt IS NOT NULL))
+) ENGINE=InnoDB;
+
+CREATE TABLE OrderItem (
+  id            INT          NOT NULL AUTO_INCREMENT,
+  order_id      INT          NOT NULL,
+  product_id    INT          NULL,                 -- NULL if the product was deleted later
+  productTitle  VARCHAR(255) NOT NULL,             -- snapshot at purchase time
+  quantity      INT          NOT NULL,
+  unitPrice     INT          NOT NULL,             -- price excl. VAT at purchase time
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_orderitem (order_id, product_id),
+  KEY idx_orderitem_product (product_id),
+  CONSTRAINT fk_orderitem_order   FOREIGN KEY (order_id)   REFERENCES Orders (id)  ON DELETE CASCADE,
+  CONSTRAINT fk_orderitem_product FOREIGN KEY (product_id) REFERENCES Product (id) ON DELETE SET NULL,
+  CONSTRAINT ck_orderitem_qty   CHECK (quantity > 0),
+  CONSTRAINT ck_orderitem_price CHECK (unitPrice >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE DeliveryInfo (
+  id               INT          NOT NULL AUTO_INCREMENT,
+  order_id         INT          NOT NULL,
+  receiverName     VARCHAR(255) NOT NULL,
+  phoneNumber      VARCHAR(20)  NOT NULL,
+  email            VARCHAR(255) NOT NULL,
+  province         VARCHAR(100) NOT NULL,
+  shippingAddress  VARCHAR(500) NOT NULL,
+  note             VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_delivery_order (order_id),
+  CONSTRAINT fk_delivery_order FOREIGN KEY (order_id) REFERENCES Orders (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE Invoice (
+  id                        INT      NOT NULL AUTO_INCREMENT,
+  order_id                  INT      NOT NULL,
+  totalProductPriceExclVAT  INT      NOT NULL,
+  vatAmount                 INT      NOT NULL,
+  totalProductPriceInclVAT  INT      NOT NULL,
+  shippingFee               INT      NOT NULL,     -- no VAT on shipping
+  totalAmount               INT      NOT NULL,     -- inclVAT + shippingFee
+  createdAt                 DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_invoice_order (order_id),
+  CONSTRAINT fk_invoice_order FOREIGN KEY (order_id) REFERENCES Orders (id) ON DELETE CASCADE,
+  CONSTRAINT ck_invoice_nonneg CHECK (totalProductPriceExclVAT >= 0 AND vatAmount >= 0 AND shippingFee >= 0),
+  CONSTRAINT ck_invoice_vat    CHECK (ABS(vatAmount - totalProductPriceExclVAT * 0.1) <= 0.5),
+  CONSTRAINT ck_invoice_incl   CHECK (totalProductPriceInclVAT = totalProductPriceExclVAT + vatAmount),
+  CONSTRAINT ck_invoice_total  CHECK (totalAmount = totalProductPriceInclVAT + shippingFee)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 5. Pay Order (VietQR, PayPal) and refund
+-- ------------------------------------------------------------
+CREATE TABLE PaymentTransaction (
+  id                      INT          NOT NULL AUTO_INCREMENT,
+  invoice_id              INT          NOT NULL,
+  method                  ENUM('VIETQR','PAYPAL') NOT NULL,
+  type                    ENUM('PAYMENT','REFUND') NOT NULL DEFAULT 'PAYMENT',
+  status                  ENUM('PENDING','SUCCESS','FAILED','CANCELLED') NOT NULL,
+  amount                  INT          NOT NULL,
+  gatewayTransactionId    VARCHAR(100) NULL,       -- transaction id returned by VietQR / PayPal
+  content                 VARCHAR(500) NOT NULL,
+  transactionDatetime     DATETIME     NOT NULL,
+  errorMessage            VARCHAR(500) NULL,
+  refundedTransactionId   INT          NULL,       -- the PAYMENT that a REFUND reverses
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_payment_gateway (method, gatewayTransactionId),
+  KEY idx_payment_invoice (invoice_id),
+  CONSTRAINT fk_payment_invoice FOREIGN KEY (invoice_id) REFERENCES Invoice (id),
+  CONSTRAINT fk_payment_refunded FOREIGN KEY (refundedTransactionId) REFERENCES PaymentTransaction (id),
+  CONSTRAINT ck_payment_amount CHECK (amount > 0),
+  -- only PayPal supports the refund API
+  CONSTRAINT ck_payment_refund_method CHECK (type = 'PAYMENT' OR method = 'PAYPAL'),
+  CONSTRAINT ck_payment_refund_link CHECK (
+    (type = 'REFUND'  AND refundedTransactionId IS NOT NULL) OR
+    (type = 'PAYMENT' AND refundedTransactionId IS NULL)),
+  CONSTRAINT ck_payment_success_id CHECK (status <> 'SUCCESS' OR gatewayTransactionId IS NOT NULL)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 6. Email log (invoice / approval / rejection emails; keeps send failures)
+-- ------------------------------------------------------------
+CREATE TABLE EmailLog (
+  id            INT          NOT NULL AUTO_INCREMENT,
+  order_id      INT          NOT NULL,
+  emailType     ENUM('INVOICE','ORDER_APPROVED','ORDER_REJECTED') NOT NULL,
+  status        ENUM('SENT','FAILED') NOT NULL,
+  errorMessage  VARCHAR(500) NULL,
+  createdAt     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_emaillog_order (order_id),
+  CONSTRAINT fk_emaillog_order FOREIGN KEY (order_id) REFERENCES Orders (id) ON DELETE CASCADE,
+  CONSTRAINT ck_emaillog_err CHECK (status <> 'FAILED' OR errorMessage IS NOT NULL)
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
+-- 7. Business rules enforced by triggers
+-- ------------------------------------------------------------
+DELIMITER $$
+
+-- A product can be deleted only when its stock is zero; otherwise deactivate it.
+CREATE TRIGGER trg_product_before_delete
+BEFORE DELETE ON Product
+FOR EACH ROW
+BEGIN
+  IF OLD.qtyStock > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Product has stock > 0: deactivate it instead of deleting';
+  END IF;
+END$$
+
+-- A product manager cannot delete more than 20 products per day.
+-- Call this by inserting a DELETE row into ProductHistory before deleting the product.
+CREATE TRIGGER trg_history_delete_limit
+BEFORE INSERT ON ProductHistory
+FOR EACH ROW
+BEGIN
+  IF NEW.action = 'DELETE' THEN
+    IF (SELECT COUNT(*) FROM ProductHistory
+         WHERE pm_id = NEW.pm_id
+           AND action = 'DELETE'
+           AND createdAt >= CURDATE()) >= 20 THEN
+      SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Security limit: a product manager cannot delete more than 20 products per day';
+    END IF;
+  END IF;
+END$$
+
+DELIMITER ;

@@ -1,0 +1,25 @@
+<div class="top">
+  <button type="button" class="btn btn-back" (click)="goBack()">← Back to product list</button>
+  <h1 class="screen-title">Product Detail</h1>
+  <button type="button" class="btn btn-primary" [disabled]="!product" (click)="editProduct()">Edit Product</button>
+</div>
+
+@switch (state) {
+  @case (DetailState.LOADING) {
+    <p class="state-message">Loading product…</p>
+  }
+  @case (DetailState.NOT_FOUND) {
+    <div class="state-message">
+      <h2>Product not found</h2>
+      <p>No product has this ID.</p>
+    </div>
+  }
+  @case (DetailState.ERROR) {
+    <p class="state-message">The product cannot be loaded right now. Please try again.</p>
+  }
+  @default {
+    @if (product) {
+      <app-product-detail-view [product]="product" />
+    }
+  }
+}
